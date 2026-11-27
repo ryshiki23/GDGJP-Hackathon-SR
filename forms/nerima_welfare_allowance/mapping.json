@@ -1,0 +1,289 @@
+{
+  "form_id": "nerima_welfare_allowance",
+  "form_name": "心身障害者福祉手当認定申請書",
+  "_notes": "Coordinates are PDF points from the bottom-left of page 1. Entries at x=0,y=0 are not calibrated and are skipped. Personal numbers (マイナンバー) are not collected and stay blank.",
+  "mapping": {
+    "submission_date": {
+      "type": "date_split",
+      "era_year": "prefix",
+      "year": {
+        "type": "text",
+        "x": 418,
+        "y": 717
+      },
+      "month": {
+        "type": "text",
+        "x": 468,
+        "y": 717
+      },
+      "day": {
+        "type": "text",
+        "x": 499,
+        "y": 717
+      }
+    },
+    "recipient": {
+      "name_reading": {
+        "type": "text",
+        "katakana": true,
+        "font_size": 7,
+        "x": 130,
+        "y": 701
+      },
+      "name": {
+        "type": "text",
+        "font_size": 12,
+        "x": 130,
+        "y": 684,
+        "max_width": 160
+      },
+      "address_detail": {
+        "type": "text",
+        "x": 160,
+        "y": 663,
+        "max_width": 158
+      },
+      "dob": {
+        "type": "date_split_era",
+        "era": {
+          "r": 5,
+          "options": {
+            "T": {
+              "x": 382,
+              "y": 667
+            },
+            "S": {
+              "x": 393,
+              "y": 667
+            },
+            "H": {
+              "x": 403.5,
+              "y": 667
+            }
+          }
+        },
+        "year": {
+          "type": "text",
+          "x": 415,
+          "y": 662
+        },
+        "month": {
+          "type": "text",
+          "x": 443,
+          "y": 662
+        },
+        "day": {
+          "type": "text",
+          "x": 469,
+          "y": 662
+        }
+      },
+      "age": {
+        "type": "text",
+        "x": 502,
+        "y": 662
+      },
+      "phone": {
+        "type": "text",
+        "x": 380,
+        "y": 643,
+        "format": "phone"
+      }
+    },
+    "guardian": {
+      "name": {
+        "type": "text",
+        "font_size": 12,
+        "x": 130,
+        "y": 615,
+        "max_width": 160
+      },
+      "phone": {
+        "type": "text",
+        "x": 380,
+        "y": 571,
+        "format": "phone"
+      }
+    },
+    "certificates": {
+      "ai_techo": {
+        "notebook_number": {
+          "type": "text",
+          "x": 260,
+          "y": 553
+        },
+        "degree": {
+          "type": "text",
+          "strip_suffixes": [
+            "度"
+          ],
+          "x": 472,
+          "y": 553
+        }
+      },
+      "physical_disability_certificate": {
+        "notebook_number": {
+          "type": "text",
+          "x": 260,
+          "y": 535
+        },
+        "level": {
+          "type": "text",
+          "strip_suffixes": [
+            "級"
+          ],
+          "x": 473,
+          "y": 526
+        }
+      },
+      "mental_disability_certificate": {
+        "notebook_number": {
+          "type": "text",
+          "x": 190,
+          "y": 499
+        },
+        "grade": {
+          "type": "text",
+          "strip_suffixes": [
+            "級"
+          ],
+          "x": 472,
+          "y": 490
+        }
+      }
+    },
+    "child_disability_allowance_receipt": {
+      "type": "boolean_circle",
+      "options": {
+        "有": {
+          "x": 258,
+          "y": 429.5,
+          "r": 7
+        },
+        "無": {
+          "x": 298,
+          "y": 429.5,
+          "r": 7
+        },
+        "申請中": {
+          "x": 352,
+          "y": 429.5,
+          "rx": 18,
+          "ry": 7.5
+        },
+        "申請予定": {
+          "x": 420,
+          "y": 429.5,
+          "rx": 23,
+          "ry": 7.5
+        }
+      }
+    },
+    "facility_admission": {
+      "status": {
+        "type": "boolean_circle",
+        "options": {
+          "入所していない": {
+            "x": 283.5,
+            "y": 411,
+            "rx": 37,
+            "ry": 7.5
+          },
+          "入所中": {
+            "x": 372,
+            "y": 411,
+            "rx": 17,
+            "ry": 7.5
+          }
+        }
+      },
+      "facility_name": {
+        "type": "text",
+        "x": 420,
+        "y": 407,
+        "max_width": 100
+      }
+    },
+    "public_account_usage": {
+      "type": "boolean_check",
+      "x": 201,
+      "y": 389
+    },
+    "bank_transfer": {
+      "financial_institution_": {
+        "type": "text",
+        "x": 196,
+        "y": 360,
+        "max_width": 85
+      },
+      "financial_institution_type": {
+        "type": "boolean_circle",
+        "options": {
+          "銀行": {
+            "x": 306,
+            "y": 370,
+            "rx": 13,
+            "ry": 7.5
+          },
+          "信金": {
+            "x": 336,
+            "y": 370,
+            "rx": 13,
+            "ry": 7.5
+          },
+          "信組": {
+            "x": 306,
+            "y": 350,
+            "rx": 13,
+            "ry": 7.5
+          },
+          "農協": {
+            "x": 336,
+            "y": 350,
+            "rx": 13,
+            "ry": 7.5
+          }
+        }
+      },
+      "branch_name": {
+        "type": "text",
+        "x": 392,
+        "y": 348,
+        "max_width": 60
+      },
+      "account_number": {
+        "type": "char_split",
+        "start_x": 284.8,
+        "y": 321,
+        "spacing_x": 28.75
+      },
+      "account_kana": {
+        "type": "char_split_irregular",
+        "y": 290,
+        "font_size": 9,
+        "x_coords": [
+          177.2,
+          202.0,
+          222.2,
+          240.8,
+          259.1,
+          277.2,
+          291.7,
+          309.4,
+          330.4,
+          349.2,
+          368.2,
+          386.3,
+          404.8,
+          423.1,
+          441.2,
+          459.5,
+          477.5,
+          495.8,
+          514.2,
+          533.8
+        ]
+      }
+    }
+  }
+}
