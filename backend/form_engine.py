@@ -35,6 +35,7 @@ class FieldState:
     value: Any = None
     reading: str | None = None
     kanji_source: str | None = None  # "dictionary" | "unknown" | "user_confirmed"
+    kanji_note: str | None = None  # user's description of kanji missing from the table
     status: str = EMPTY
 
 
@@ -156,7 +157,8 @@ class FormEngine:
 
     # ------------------------------------------------------------- mutations
 
-    def set_field(self, field_id: str, value: Any, reading: str | None = None) -> SetResult:
+    def set_field(self, field_id: str, value: Any, reading: str | None = None,
+                  kanji_note: str | None = None) -> SetResult:
         if field_id not in self.fields:
             return SetResult(False, field_id, f"不明な項目です: {field_id}")
         fdef = self.fields[field_id]
@@ -169,6 +171,8 @@ class FormEngine:
         except ParseError as e:
             logger.info("set_field rejected field=%s", field_id)
             return SetResult(False, field_id, str(e))
+        if new_state.kanji_source == "unknown" and kanji_note:
+            new_state.kanji_note = kanji_note.strip()
         self.state[field_id] = new_state
         self.summary_read = False
         self._recompute()

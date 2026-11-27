@@ -66,3 +66,10 @@ def test_summary_contains_all_fields():
     run_through(e, DEMO_ANSWERS)
     s = readback.summary_readback(e)
     assert "練馬区練馬一丁目" in s and "練馬支店" in s and "この内容で申請します" in s
+
+
+def test_name_readback_with_user_note():
+    fdef = {"id": "recipient.name", "type": "name", "label": "お名前"}
+    st = FieldState(value="渡邉　花子", reading="わたなべ　はなこ", kanji_note="渡辺の辺の旧字体")
+    s = readback.field_readback(fdef, st)
+    assert "渡辺の辺の旧字体" in s and s.endswith("よろしいですか？")

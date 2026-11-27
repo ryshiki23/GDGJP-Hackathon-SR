@@ -116,6 +116,8 @@ def field_readback(fdef: dict, state, age: int | None = None) -> str:
     if t == "name":
         body = say_name(v, state.reading)
         unknown = unknown_kanji_positions(v)
+        if unknown and state.kanji_note:
+            return body + f"辞書にない字は、{state.kanji_note}、とうかがいました。{CONFIRM}"
         if unknown:
             pos = "、".join(f"{i}文字目" for i in unknown)
             return (body + f"{pos}の漢字を確認させてください。"
