@@ -35,6 +35,11 @@ def test_submission_flow(client):
     assert items[0]["receipt_no"] == "NRM-0001"
     detail = client.get(f"/municipality/submissions/{sub_id}", headers=admin).json()
     assert detail["answers"]["recipient"]["dob"] == "1985-04-12"
+    rows = {r["label"]: r["value"] for r in detail["rows"]}
+    assert rows["生年月日"] == "昭和60年、1985年4月12日"
+    assert rows["電話番号"] == "080-1234-5678"
+    assert rows["お名前"] == "渡辺\u3000花子（わたなべ\u3000はなこ）"
+    assert rows["公金受取口座の利用"] == "公金受取口座を利用しない"
     pdf = client.get(f"/municipality/submissions/{sub_id}/pdf", headers=admin)
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
 

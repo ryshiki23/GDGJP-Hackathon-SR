@@ -18,7 +18,6 @@ wheels/
 result_*.json
 *.pdf
 !forms/**/blank_form.pdf
-!ai-privacy-amanuensis/public/demo.pdf
 
 # OS
 .DS_Store
