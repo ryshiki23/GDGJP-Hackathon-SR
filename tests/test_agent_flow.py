@@ -1,4 +1,4 @@
-"""Drive the agent's tools without LiveKit or an LLM, and check the privacy rules."""
+"""Drive the agent's tools without LiveKit or an LLM."""
 
 import asyncio
 import json
@@ -9,8 +9,6 @@ from backend import agent as agent_mod
 from backend.form_engine import FormEngine
 
 from .conftest import DEMO_ANSWERS, TODAY
-
-KEYPAD_VALUES = ["08012345678", "123456", "1234567"]
 
 
 class FakeParticipant:
@@ -27,22 +25,11 @@ class FakeRoom:
 
 
 class FakeSession:
-    def __init__(self, agent):
-        self.agent = agent
-        self.said = []  # (text, add_to_chat_ctx)
+    def __init__(self):
+        self.said = []
 
     def say(self, text, add_to_chat_ctx=True, **_):
-        self.said.append((text, add_to_chat_ctx))
-        if add_to_chat_ctx:
-            ctx = self.agent.chat_ctx.copy()
-            ctx.add_message(role="assistant", content=text)
-            self.agent._chat_ctx = ctx
-
-    def interrupt(self, **_):
-        pass
-
-    def generate_reply(self, **_):
-        pass
+        self.said.append(text)
 
 
 class FakeAgent(agent_mod.AmanAgent):
@@ -50,20 +37,13 @@ class FakeAgent(agent_mod.AmanAgent):
     def session(self):
         return self._fake_session
 
-    async def update_chat_ctx(self, chat_ctx):
-        self._chat_ctx = chat_ctx
-
-
-async def call(tool, *args, **kwargs):
-    return await tool(*args, **kwargs)
-
 
 @pytest.fixture
 def setup(monkeypatch):
     engine = FormEngine.load(today=TODAY)
     room = FakeRoom()
     a = FakeAgent(engine, room)
-    a._fake_session = FakeSession(a)
+    a._fake_session = FakeSession()
     submitted = {}
 
     class FakeResponse:
@@ -91,7 +71,7 @@ def setup(monkeypatch):
     return a, engine, room, submitted
 
 
-def test_full_flow_keeps_keypad_values_out_of_llm_context(setup):
+def test_full_voice_flow(setup):
     a, engine, room, submitted = setup
 
     async def run():
@@ -101,13 +81,7 @@ def test_full_flow_keeps_keypad_values_out_of_llm_context(setup):
         while (f := engine.next_field()) is not None:
             fid = f["id"]
             value = DEMO_ANSWERS[fid]
-            if f["input"] == "keypad":
-                # The LLM trying to set a keypad value is refused.
-                refused = await a.set_field(fid, str(value))
-                assert "キーパッド" in refused
-                assert engine.state[fid].value is None
-                await a.on_keypad_input(fid, str(value))
-            elif isinstance(value, tuple):
+            if isinstance(value, tuple):
                 assert await a.set_field(fid, value[0], reading=value[1]) is None
             else:
                 assert await a.set_field(fid, str(value)) is None
@@ -121,33 +95,23 @@ def test_full_flow_keeps_keypad_values_out_of_llm_context(setup):
 
     assert engine.submitted and a.receipt_no == "NRM-0001"
     assert submitted["answers"]["recipient"]["phone"] == "08012345678"
-
-    # Keypad read-backs and the summary were spoken but kept out of the chat context.
-    spoken_private = [t for t, add in a._fake_session.said if not add]
-    assert any("ゼロ、ハチ、ゼロ" in t for t in spoken_private)
-    assert any("それでは、申請内容をすべて読み上げます" in t for t in spoken_private)
-
-    transcript = json.dumps(a.chat_ctx.to_dict(), ensure_ascii=False)
-    for v in KEYPAD_VALUES:
-        assert v not in transcript
-    assert "ゼロ、ハチ、ゼロ" not in transcript
-    assert "イチ、ニ、サン、ヨン、ゴ、ロク" not in transcript
-
-    types = [m["type"] for _, m in room.local_participant.sent]
-    assert {"question", "keypad_request", "keypad_close", "submitted"} <= set(types)
+    said = a._fake_session.said
+    assert any("ゼロ、ハチ、ゼロ、の、イチ、ニ、サン、ヨン" in t for t in said)  # phone read back by code
+    assert any("それでは、申請内容をすべて読み上げます" in t for t in said)
+    types = {m["type"] for _, m in room.local_participant.sent}
+    assert types == {"question", "submitted"}
     assert all(topic == "amanai" for topic, _ in room.local_participant.sent)
 
 
-def test_invalid_keypad_input_reopens_keypad(setup):
-    a, engine, room, _ = setup
+def test_spoken_number_words_are_normalized(setup):
+    a, engine, _, _ = setup
 
     async def run():
         await a.record_consent()
-        await a.on_keypad_input("recipient.phone", "123")
+        return await a.set_field("recipient.phone", "ゼロハチゼロ イチニーサンヨン ゴーロクナナハチ")
 
-    asyncio.run(run())
-    assert engine.state["recipient.phone"].value is None
-    assert room.local_participant.sent[-1][1]["type"] == "keypad_request"
+    assert asyncio.run(run()) is None
+    assert engine.state["recipient.phone"].value == "08012345678"
 
 
 def test_validation_error_is_returned_to_llm(setup):
@@ -155,7 +119,9 @@ def test_validation_error_is_returned_to_llm(setup):
 
     async def run():
         await a.record_consent()
-        return await a.set_field("recipient.dob", "2099年1月1日")
+        return (await a.set_field("recipient.dob", "2099年1月1日"),
+                await a.set_field("recipient.phone", "01234"))
 
-    out = asyncio.run(run())
-    assert "未来の日付" in out
+    dob, phone = asyncio.run(run())
+    assert "未来の日付" in dob
+    assert "10桁か11桁" in phone

@@ -5,14 +5,13 @@ Run: uv run python -m backend.agent dev
 Rules this file keeps (see README):
 - The form engine is the source of truth; the LLM changes answers only via tools.
 - Read-backs are spoken from code with session.say(), never phrased by the LLM.
-- Keypad values go from the data channel straight into the engine. The LLM never
-  sees them, and their read-backs are not added to the chat context.
+- Numbers (phone, certificate, account) are spoken; the LLM passes them to set_field
+  and the parser normalizes them, so the read-back is of the stored digits.
 - No personal data in logs: only field ids and statuses.
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
@@ -52,7 +51,7 @@ TOPIC = "amanai"
 GREETING = (
     "こんにちは、アマンAIです。練馬区の心身障害者福祉手当の申請を、声でお手伝いします。"
     "お話しいただいた内容は、この申請書を作って練馬区に送るためだけに使い、"
-    "電話番号や口座番号などの番号は、声ではなく画面のキーパッドで入力していただきます。"
+    "質問は一つずつ、ゆっくりお聞きします。"
     "よろしければ、「同意します」とおっしゃってください。"
 )
 
@@ -68,7 +67,7 @@ def _instructions(engine: FormEngine) -> str:
 2. 質問は一度に一つだけ。質問は必ず get_next_question（または confirm_field などのツール結果）で受け取った文をそのまま伝える。自分で質問を作らない。
 3. ユーザーが答えたら set_field で保存する。名前は value に漢字、reading にひらがなの読みを入れる。日付はユーザーの言った形（例: 昭和60年4月12日）のままでよい。
 4. 保存した値の確認（復唱）はシステムが自動で読み上げる。あなたは値を復唱しない。復唱のあとにユーザーが「はい」「合っています」と言ったら confirm_field、「違います」と言ったら reject_field を呼ぶ。
-5. キーパッド項目（電話番号・手帳番号・口座番号）は絶対に声で聞かない。ユーザーが数字を話し始めたら、画面のキーパッドで入力するようお願いする。キーパッドの入力内容はあなたには見えないので、推測しない。
+5. 電話番号・手帳番号・口座番号は、ユーザーが言った数字を一桁も省略・追加せず、順番どおりに半角数字だけ（ハイフンなし）で value に入れる。聞き取れない桁があれば推測せず、もう一度一桁ずつ言ってもらう。
 6. 名前の漢字が辞書にない場合、システムがどんな字か尋ねる。ユーザーの説明から字を考え、set_field に漢字を入れ直し、kanji_note にユーザーの説明を短く入れる。
 7. 前の項目を直したいと言われたら、下の一覧から項目IDを選んで go_back を呼ぶ。
 8. すべて確認が終わったら read_back_all を呼ぶ。読み上げのあと、ユーザーが「この内容で申請します」と言った場合にだけ submit_application を呼ぶ。それ以外の言葉では送信しない。
@@ -98,9 +97,8 @@ class AmanAgent(Agent):
             logger.exception("publish failed type=%s", msg.get("type"))
 
     async def ask(self, fdef: dict | None) -> str:
-        """Push the question card (and keypad) and return the instruction for the LLM."""
+        """Push the question card and return the instruction for the LLM."""
         if fdef is None:
-            await self.publish({"type": "keypad_close"})
             await self.publish({"type": "question", "field_id": "summary", "title": "最終確認",
                                 "prompt": "申請内容をすべて読み上げます。"})
             return "すべての項目の確認が終わりました。read_back_all を呼んでください。"
@@ -109,14 +107,7 @@ class AmanAgent(Agent):
         await self.publish({"type": "question", "field_id": fdef["id"], "title": fdef["label"],
                             "prompt": fdef["prompt"], "step": done + 1, "total": total})
         self.pending_field_id = fdef["id"]
-        logger.info("ask field=%s input=%s", fdef["id"], fdef["input"])
-        if fdef["input"] == "keypad":
-            await self.publish({"type": "keypad_request", "field_id": fdef["id"],
-                                "label": fdef["label"], "max_length": fdef.get("max_length", 11)})
-            return (f"次はキーパッド項目「{fdef['label']}」（{fdef['id']}）です。"
-                    f"次の文をそのまま伝えてください:「{fdef['prompt']}」"
-                    "値を声で聞かないでください。入力後にシステムが読み上げます。")
-        await self.publish({"type": "keypad_close"})
+        logger.info("ask field=%s", fdef["id"])
         return (f"次の項目は「{fdef['label']}」（{fdef['id']}）です。"
                 f"次の文をそのまま伝えてください:「{fdef['prompt']}」")
 
@@ -124,12 +115,6 @@ class AmanAgent(Agent):
         fdef, st = self.engine.field_def(field_id), self.engine.state[field_id]
         age = self.engine.state["recipient.age"].value if field_id == "recipient.dob" else None
         return readback.field_readback(fdef, st, age=age)
-
-    async def _add_hidden_note(self, text: str) -> None:
-        """Tell the LLM what happened without including any value."""
-        chat_ctx = self.chat_ctx.copy()
-        chat_ctx.add_message(role="system", content=text)
-        await self.update_chat_ctx(chat_ctx)
 
     # ------------------------------------------------------------ tools
 
@@ -154,7 +139,7 @@ class AmanAgent(Agent):
 
         Args:
             field_id: 項目ID（例: recipient.name）
-            value: ユーザーの回答。名前は漢字、日付は言われた形のまま、はい/いいえ項目は「はい」か「いいえ」。
+            value: ユーザーの回答。名前は漢字、日付は言われた形のまま、番号は半角数字だけ、はい/いいえ項目は「はい」か「いいえ」。
             reading: 名前の項目のときだけ、読みをひらがなで。
             kanji_note: 辞書にない漢字についてユーザーが説明した内容（その場合のみ）。
         """
@@ -163,12 +148,7 @@ class AmanAgent(Agent):
         try:
             fdef = self.engine.field_def(field_id)
         except KeyError:
-            return f"不明な項目IDです。項目一覧から選んでください。"
-        if fdef.get("input") == "keypad":
-            await self.publish({"type": "keypad_request", "field_id": field_id,
-                                "label": fdef["label"], "max_length": fdef.get("max_length", 11)})
-            return ("この項目はキーパッド専用です。声で受け取った数字は保存していません。"
-                    "画面のキーパッドで入力していただくよう、お願いしてください。")
+            return "不明な項目IDです。項目一覧から選んでください。"
         result = self.engine.set_field(field_id, value, reading=reading, kanji_note=kanji_note)
         if not result.ok:
             return f"保存できませんでした: {result.error} ユーザーにもう一度聞いてください。"
@@ -225,15 +205,10 @@ class AmanAgent(Agent):
         """すべての項目の確認が終わったあと、申請内容を全部読み上げる。"""
         if not self.engine.all_confirmed():
             return "まだ確認が終わっていない項目があります。" + await self.ask(self.engine.next_field())
-        await self.publish({"type": "keypad_close"})
         await self.publish({"type": "question", "field_id": "summary", "title": "最終確認",
                             "prompt": "よろしければ「この内容で申請します」とおっしゃってください。"})
-        # The summary contains keypad values, so it stays out of the chat context.
-        self.session.say(readback.summary_readback(self.engine), add_to_chat_ctx=False)
+        self.session.say(readback.summary_readback(self.engine), add_to_chat_ctx=True)
         self.engine.summary_read = True
-        await self._add_hidden_note(
-            "（システムが申請内容をすべて読み上げ、「この内容で申請します」と言うよう案内しました。"
-            "内容はここには記録しません。）")
         logger.info("summary read")
         return None
 
@@ -274,44 +249,6 @@ class AmanAgent(Agent):
         await self.publish({"type": "submitted", "receipt_no": receipt_no})
         self.session.say(readback.receipt_readback(receipt_no), add_to_chat_ctx=True)
         return None
-
-    # ------------------------------------------------------- keypad path
-
-    async def on_keypad_input(self, field_id: str, value: str) -> None:
-        """Keypad values bypass the LLM entirely."""
-        try:
-            fdef = self.engine.field_def(field_id)
-        except KeyError:
-            logger.warning("keypad input for unknown field")
-            return
-        if fdef.get("input") != "keypad":
-            logger.warning("keypad input for non-keypad field=%s", field_id)
-            return
-        self.session.interrupt()
-        result = self.engine.set_field(field_id, value)
-        if not result.ok:
-            logger.info("keypad rejected field=%s", field_id)
-            self.session.say(f"{result.error} もう一度入力してください。", add_to_chat_ctx=False)
-            await self.publish({"type": "keypad_request", "field_id": field_id,
-                                "label": fdef["label"], "max_length": fdef.get("max_length", 11)})
-            return
-        self.pending_field_id = field_id
-        await self.publish({"type": "keypad_close"})
-        await self.publish({"type": "question", "field_id": field_id, "title": fdef["label"],
-                            "prompt": "入力内容を確認しています。合っていれば「はい」とお答えください。"})
-        self.session.say(self._readback_for(field_id), add_to_chat_ctx=False)
-        await self._add_hidden_note(
-            f"（{fdef['label']}（{field_id}）がキーパッドで入力され、システムが読み上げて確認を求めました。"
-            f"値はここには含めません。ユーザーが同意したら confirm_field('{field_id}')、"
-            f"違うと言ったら reject_field('{field_id}') を呼んでください。）")
-
-    async def on_keypad_cancel(self, field_id: str) -> None:
-        self.session.interrupt()
-        await self._add_hidden_note("（ユーザーがキーパッドを閉じました。）")
-        self.session.generate_reply(
-            instructions="ユーザーがキーパッドを閉じました。入力をやめるか、もう一度入力するか、短く尋ねてください。"
-                         "もう一度入力するなら get_next_question を呼んでください。")
-
 
 # ---------------------------------------------------------------- entrypoint
 
@@ -378,20 +315,6 @@ async def entrypoint(ctx: JobContext) -> None:
         logger.info("usage %s", usage.get_summary())
 
     ctx.add_shutdown_callback(_log_usage)
-
-    @ctx.room.on("data_received")
-    def _on_data(packet: rtc.DataPacket) -> None:
-        if packet.topic != TOPIC:
-            return
-        try:
-            msg = json.loads(packet.data.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return
-        kind = msg.get("type")
-        if kind == "keypad_input":
-            asyncio.create_task(agent.on_keypad_input(str(msg.get("field_id")), str(msg.get("value", ""))))
-        elif kind == "keypad_cancel":
-            asyncio.create_task(agent.on_keypad_cancel(str(msg.get("field_id"))))
 
     await session.start(room=ctx.room, agent=agent)
     await agent.publish({"type": "question", "field_id": "consent", "title": "はじめに",

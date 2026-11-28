@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { RoomAudioRenderer, StartAudio, useRoomContext, useVoiceAssistant } from "@livekit/components-react";
 import { RoomEvent, type RemoteParticipant } from "livekit-client";
-import NumericKeypad, { type KeypadRequest } from "./NumericKeypad";
 
 const TOPIC = "amanai";
 
@@ -11,8 +10,6 @@ type Question = { field_id: string; title: string; prompt: string; step?: number
 
 type AgentMessage =
   | ({ type: "question" } & Question)
-  | ({ type: "keypad_request" } & KeypadRequest)
-  | { type: "keypad_close" }
   | { type: "submitted"; receipt_no: string };
 
 const STATUS: Record<string, string> = {
@@ -28,7 +25,6 @@ export default function VoiceSession({ onEnd }: { onEnd: () => void }) {
   const room = useRoomContext();
   const { state } = useVoiceAssistant();
   const [question, setQuestion] = useState<Question | null>(null);
-  const [keypad, setKeypad] = useState<KeypadRequest | null>(null);
   const [receiptNo, setReceiptNo] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,39 +37,13 @@ export default function VoiceSession({ onEnd }: { onEnd: () => void }) {
         return;
       }
       if (msg.type === "question") setQuestion(msg);
-      else if (msg.type === "keypad_request")
-        setKeypad({ field_id: msg.field_id, label: msg.label, max_length: msg.max_length });
-      else if (msg.type === "keypad_close") setKeypad(null);
-      else if (msg.type === "submitted") {
-        setKeypad(null);
-        setReceiptNo(msg.receipt_no);
-      }
+      else if (msg.type === "submitted") setReceiptNo(msg.receipt_no);
     };
     room.on(RoomEvent.DataReceived, onData);
     return () => {
       room.off(RoomEvent.DataReceived, onData);
     };
   }, [room]);
-
-  const send = useCallback(
-    async (msg: object) => {
-      const data = new TextEncoder().encode(JSON.stringify(msg));
-      await room.localParticipant.publishData(data, { reliable: true, topic: TOPIC });
-    },
-    [room],
-  );
-
-  const submitKeypad = (value: string) => {
-    if (!keypad) return;
-    send({ type: "keypad_input", field_id: keypad.field_id, value });
-    setKeypad(null);
-  };
-
-  const cancelKeypad = () => {
-    if (!keypad) return;
-    send({ type: "keypad_cancel", field_id: keypad.field_id });
-    setKeypad(null);
-  };
 
   if (receiptNo) {
     return (
@@ -145,8 +115,6 @@ export default function VoiceSession({ onEnd }: { onEnd: () => void }) {
       >
         終了する
       </button>
-
-      {keypad && <NumericKeypad key={keypad.field_id} request={keypad} onSubmit={submitKeypad} onCancel={cancelKeypad} />}
     </section>
   );
 }

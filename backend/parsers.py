@@ -1,6 +1,6 @@
 """Deterministic parsing and validation. No LLM involved.
 
-Every parser takes raw input (from the LLM tool call or the keypad) and returns the
+Every parser takes raw input (from the LLM tool call) and returns the
 normalized value, or raises ParseError with a short Japanese message that the agent
 can relay to the user.
 """
@@ -92,9 +92,27 @@ def _replace_kanji_numbers(text: str) -> str:
                   lambda m: str(kanji_number_to_int(m.group(0))), text)
 
 
+# Spoken digit words, longest first. Used when a number arrives as words, e.g.
+# 「ゼロハチゼロ」 or 「〇八〇」, instead of digits.
+_DIGIT_WORDS = sorted({
+    "ゼロ": "0", "レイ": "0", "マル": "0", "イチ": "1", "ニー": "2", "ニ": "2", "サン": "3",
+    "ヨン": "4", "シ": "4", "ゴー": "5", "ゴ": "5", "ロク": "6", "ナナ": "7", "シチ": "7",
+    "ハチ": "8", "キュウ": "9", "キュー": "9", "ク": "9",
+}.items(), key=lambda kv: -len(kv[0]))
+
+
 def digits_only(text: str) -> str:
-    """Strip everything except digits (after full-width normalization)."""
-    return re.sub(r"\D", "", nfkc(str(text)))
+    """Strip everything except digits (after full-width normalization).
+
+    Kanji digits (〇八〇) and kana digit words (ゼロハチゼロ) are converted one by one.
+    """
+    s = nfkc(str(text))
+    s = "".join(str(_KANJI_DIGITS[c]) if c in _KANJI_DIGITS else c for c in s)
+    s = hiragana_to_katakana(s)
+    if not re.search(r"\d", s) or re.search(r"[ァ-ヶ]", s):
+        for word, digit in _DIGIT_WORDS:
+            s = s.replace(word, digit)
+    return re.sub(r"\D", "", s)
 
 
 # ---------------------------------------------------------------------------

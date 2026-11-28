@@ -40,15 +40,19 @@
       "input": "voice",
       "required": true,
       "when": null,
-      "strip_prefixes": ["東京都練馬区", "東京都 練馬区", "練馬区"],
+      "strip_prefixes": [
+        "東京都練馬区",
+        "東京都 練馬区",
+        "練馬区"
+      ],
       "pdf_key": "recipient.address_detail"
     },
     {
       "id": "recipient.phone",
       "label": "電話番号",
-      "prompt": "日中に連絡がつく電話番号を、画面のキーパッドで入力してください。入力が終わったら、決定を押してください。",
+      "prompt": "日中に連絡がつく電話番号を、一桁ずつゆっくり教えてください。",
       "type": "phone",
-      "input": "keypad",
+      "input": "voice",
       "max_length": 11,
       "required": true,
       "when": null,
@@ -61,18 +65,26 @@
       "type": "name",
       "input": "voice",
       "required": true,
-      "when": {"field": "recipient.age", "op": "<", "value": 20},
+      "when": {
+        "field": "recipient.age",
+        "op": "<",
+        "value": 20
+      },
       "pdf_key": "guardian.name"
     },
     {
       "id": "guardian.phone",
       "label": "保護者の電話番号",
-      "prompt": "保護者の方の電話番号を、画面のキーパッドで入力してください。",
+      "prompt": "保護者の方の電話番号を、一桁ずつゆっくり教えてください。",
       "type": "phone",
-      "input": "keypad",
+      "input": "voice",
       "max_length": 11,
       "required": true,
-      "when": {"field": "recipient.age", "op": "<", "value": 20},
+      "when": {
+        "field": "recipient.age",
+        "op": "<",
+        "value": 20
+      },
       "pdf_key": "guardian.phone"
     },
     {
@@ -81,13 +93,25 @@
       "prompt": "お持ちの手帳を教えてください。身体障害者手帳、愛の手帳、精神障害者保健福祉手帳のうち、どれですか？お持ちでなければ「なし」とお答えください。",
       "type": "enum",
       "input": "voice",
-      "options": ["身体障害者手帳", "愛の手帳", "精神障害者保健福祉手帳", "なし"],
+      "options": [
+        "身体障害者手帳",
+        "愛の手帳",
+        "精神障害者保健福祉手帳",
+        "なし"
+      ],
       "aliases": {
-        "身体": "身体障害者手帳", "身障手帳": "身体障害者手帳", "身体手帳": "身体障害者手帳",
-        "療育手帳": "愛の手帳", "愛": "愛の手帳",
-        "精神": "精神障害者保健福祉手帳", "精神手帳": "精神障害者保健福祉手帳",
+        "身体": "身体障害者手帳",
+        "身障手帳": "身体障害者手帳",
+        "身体手帳": "身体障害者手帳",
+        "療育手帳": "愛の手帳",
+        "愛": "愛の手帳",
+        "精神": "精神障害者保健福祉手帳",
+        "精神手帳": "精神障害者保健福祉手帳",
         "精神障害者手帳": "精神障害者保健福祉手帳",
-        "ない": "なし", "持っていない": "なし", "持っていません": "なし", "無し": "なし"
+        "ない": "なし",
+        "持っていない": "なし",
+        "持っていません": "なし",
+        "無し": "なし"
       },
       "required": true,
       "when": null,
@@ -96,12 +120,16 @@
     {
       "id": "certificates.physical_disability_certificate.notebook_number",
       "label": "身体障害者手帳の番号",
-      "prompt": "身体障害者手帳の番号を、画面のキーパッドで入力してください。",
+      "prompt": "身体障害者手帳の番号を、一桁ずつゆっくり教えてください。",
       "type": "digits",
-      "input": "keypad",
+      "input": "voice",
       "max_length": 10,
       "required": true,
-      "when": {"field": "certificate_type", "op": "==", "value": "身体障害者手帳"},
+      "when": {
+        "field": "certificate_type",
+        "op": "==",
+        "value": "身体障害者手帳"
+      },
       "pdf_key": "certificates.physical_disability_certificate.notebook_number"
     },
     {
@@ -110,21 +138,43 @@
       "prompt": "身体障害者手帳の等級を教えてください。1級から6級のどれですか？",
       "type": "enum",
       "input": "voice",
-      "options": ["1級", "2級", "3級", "4級", "5級", "6級"],
-      "aliases": {"1": "1級", "2": "2級", "3": "3級", "4": "4級", "5": "5級", "6": "6級"},
+      "options": [
+        "1級",
+        "2級",
+        "3級",
+        "4級",
+        "5級",
+        "6級"
+      ],
+      "aliases": {
+        "1": "1級",
+        "2": "2級",
+        "3": "3級",
+        "4": "4級",
+        "5": "5級",
+        "6": "6級"
+      },
       "required": true,
-      "when": {"field": "certificate_type", "op": "==", "value": "身体障害者手帳"},
+      "when": {
+        "field": "certificate_type",
+        "op": "==",
+        "value": "身体障害者手帳"
+      },
       "pdf_key": "certificates.physical_disability_certificate.level"
     },
     {
       "id": "certificates.ai_techo.notebook_number",
       "label": "愛の手帳の番号",
-      "prompt": "愛の手帳の番号を、画面のキーパッドで入力してください。",
+      "prompt": "愛の手帳の番号を、一桁ずつゆっくり教えてください。",
       "type": "digits",
-      "input": "keypad",
+      "input": "voice",
       "max_length": 10,
       "required": true,
-      "when": {"field": "certificate_type", "op": "==", "value": "愛の手帳"},
+      "when": {
+        "field": "certificate_type",
+        "op": "==",
+        "value": "愛の手帳"
+      },
       "pdf_key": "certificates.ai_techo.notebook_number"
     },
     {
@@ -133,21 +183,39 @@
       "prompt": "愛の手帳の程度を教えてください。1度から4度のどれですか？",
       "type": "enum",
       "input": "voice",
-      "options": ["1度", "2度", "3度", "4度"],
-      "aliases": {"1": "1度", "2": "2度", "3": "3度", "4": "4度"},
+      "options": [
+        "1度",
+        "2度",
+        "3度",
+        "4度"
+      ],
+      "aliases": {
+        "1": "1度",
+        "2": "2度",
+        "3": "3度",
+        "4": "4度"
+      },
       "required": true,
-      "when": {"field": "certificate_type", "op": "==", "value": "愛の手帳"},
+      "when": {
+        "field": "certificate_type",
+        "op": "==",
+        "value": "愛の手帳"
+      },
       "pdf_key": "certificates.ai_techo.degree"
     },
     {
       "id": "certificates.mental_disability_certificate.notebook_number",
       "label": "精神障害者保健福祉手帳の番号",
-      "prompt": "精神障害者保健福祉手帳の番号を、画面のキーパッドで入力してください。",
+      "prompt": "精神障害者保健福祉手帳の番号を、一桁ずつゆっくり教えてください。",
       "type": "digits",
-      "input": "keypad",
+      "input": "voice",
       "max_length": 10,
       "required": true,
-      "when": {"field": "certificate_type", "op": "==", "value": "精神障害者保健福祉手帳"},
+      "when": {
+        "field": "certificate_type",
+        "op": "==",
+        "value": "精神障害者保健福祉手帳"
+      },
       "pdf_key": "certificates.mental_disability_certificate.notebook_number"
     },
     {
@@ -156,10 +224,22 @@
       "prompt": "精神障害者保健福祉手帳の等級を教えてください。1級から3級のどれですか？",
       "type": "enum",
       "input": "voice",
-      "options": ["1級", "2級", "3級"],
-      "aliases": {"1": "1級", "2": "2級", "3": "3級"},
+      "options": [
+        "1級",
+        "2級",
+        "3級"
+      ],
+      "aliases": {
+        "1": "1級",
+        "2": "2級",
+        "3": "3級"
+      },
       "required": true,
-      "when": {"field": "certificate_type", "op": "==", "value": "精神障害者保健福祉手帳"},
+      "when": {
+        "field": "certificate_type",
+        "op": "==",
+        "value": "精神障害者保健福祉手帳"
+      },
       "pdf_key": "certificates.mental_disability_certificate.grade"
     },
     {
@@ -168,10 +248,21 @@
       "prompt": "児童育成手当の障害手当を受け取っていますか？「有」「無」「申請中」「申請予定」のどれかでお答えください。",
       "type": "enum",
       "input": "voice",
-      "options": ["有", "無", "申請中", "申請予定"],
+      "options": [
+        "有",
+        "無",
+        "申請中",
+        "申請予定"
+      ],
       "aliases": {
-        "あり": "有", "はい": "有", "受け取っている": "有", "受け取っています": "有",
-        "なし": "無", "いいえ": "無", "受け取っていない": "無", "受け取っていません": "無"
+        "あり": "有",
+        "はい": "有",
+        "受け取っている": "有",
+        "受け取っています": "有",
+        "なし": "無",
+        "いいえ": "無",
+        "受け取っていない": "無",
+        "受け取っていません": "無"
       },
       "required": true,
       "when": null,
@@ -183,11 +274,20 @@
       "prompt": "現在、施設に入所されていますか？",
       "type": "enum",
       "input": "voice",
-      "options": ["入所していない", "入所中"],
+      "options": [
+        "入所していない",
+        "入所中"
+      ],
       "aliases": {
-        "いいえ": "入所していない", "していない": "入所していない", "していません": "入所していない",
-        "入所していません": "入所していない", "自宅": "入所していない",
-        "はい": "入所中", "している": "入所中", "しています": "入所中", "入所しています": "入所中"
+        "いいえ": "入所していない",
+        "していない": "入所していない",
+        "していません": "入所していない",
+        "入所していません": "入所していない",
+        "自宅": "入所していない",
+        "はい": "入所中",
+        "している": "入所中",
+        "しています": "入所中",
+        "入所しています": "入所中"
       },
       "required": true,
       "when": null,
@@ -200,7 +300,11 @@
       "type": "text",
       "input": "voice",
       "required": true,
-      "when": {"field": "facility_admission.status", "op": "==", "value": "入所中"},
+      "when": {
+        "field": "facility_admission.status",
+        "op": "==",
+        "value": "入所中"
+      },
       "pdf_key": "facility_admission.facility_name"
     },
     {
@@ -221,9 +325,21 @@
       "prompt": "振込先の金融機関の名前を教えてください。",
       "type": "text",
       "input": "voice",
-      "strip_suffixes": ["銀行", "信用金庫", "信用組合", "農業協同組合", "信金", "信組", "農協"],
+      "strip_suffixes": [
+        "銀行",
+        "信用金庫",
+        "信用組合",
+        "農業協同組合",
+        "信金",
+        "信組",
+        "農協"
+      ],
       "required": true,
-      "when": {"field": "public_account_usage", "op": "==", "value": false},
+      "when": {
+        "field": "public_account_usage",
+        "op": "==",
+        "value": false
+      },
       "pdf_key": "bank_transfer.financial_institution_"
     },
     {
@@ -232,10 +348,24 @@
       "prompt": "銀行、信用金庫、信用組合、農協のうち、どれですか？",
       "type": "enum",
       "input": "voice",
-      "options": ["銀行", "信金", "信組", "農協"],
-      "aliases": {"信用金庫": "信金", "信用組合": "信組", "農業協同組合": "農協", "JA": "農協"},
+      "options": [
+        "銀行",
+        "信金",
+        "信組",
+        "農協"
+      ],
+      "aliases": {
+        "信用金庫": "信金",
+        "信用組合": "信組",
+        "農業協同組合": "農協",
+        "JA": "農協"
+      },
       "required": true,
-      "when": {"field": "public_account_usage", "op": "==", "value": false},
+      "when": {
+        "field": "public_account_usage",
+        "op": "==",
+        "value": false
+      },
       "pdf_key": "bank_transfer.financial_institution_type"
     },
     {
@@ -244,20 +374,31 @@
       "prompt": "支店の名前を教えてください。",
       "type": "text",
       "input": "voice",
-      "strip_suffixes": ["支店", "出張所"],
+      "strip_suffixes": [
+        "支店",
+        "出張所"
+      ],
       "required": true,
-      "when": {"field": "public_account_usage", "op": "==", "value": false},
+      "when": {
+        "field": "public_account_usage",
+        "op": "==",
+        "value": false
+      },
       "pdf_key": "bank_transfer.branch_name"
     },
     {
       "id": "bank_transfer.account_number",
       "label": "口座番号",
-      "prompt": "普通預金の口座番号7桁を、画面のキーパッドで入力してください。",
+      "prompt": "普通預金の口座番号7桁を、一桁ずつゆっくり教えてください。",
       "type": "digits",
-      "input": "keypad",
+      "input": "voice",
       "max_length": 7,
       "required": true,
-      "when": {"field": "public_account_usage", "op": "==", "value": false},
+      "when": {
+        "field": "public_account_usage",
+        "op": "==",
+        "value": false
+      },
       "pdf_key": "bank_transfer.account_number"
     },
     {
@@ -267,7 +408,11 @@
       "type": "kana",
       "input": "voice",
       "required": true,
-      "when": {"field": "public_account_usage", "op": "==", "value": false},
+      "when": {
+        "field": "public_account_usage",
+        "op": "==",
+        "value": false
+      },
       "pdf_key": "bank_transfer.account_kana"
     },
     {

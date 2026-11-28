@@ -91,3 +91,11 @@ def test_name_and_reading():
     assert parsers.parse_reading("ワタナベ ハナコ") == "わたなべ　はなこ"
     with pytest.raises(ParseError):
         parsers.parse_name("Hanako")
+
+
+def test_spoken_digits():
+    assert parsers.parse_phone("ゼロハチゼロ、イチニーサンヨン、ゴーロクナナハチ") == "08012345678"
+    assert parsers.parse_phone("〇八〇 一二三四 五六七八") == "08012345678"
+    assert parsers.parse_phone("ぜろはちぜろいちにさんよんごろくななはち") == "08012345678"
+    assert parsers.parse_digits("いちにさんよんごろく") == "123456"
+    assert parsers.parse_digits("123の456") == "123456"
