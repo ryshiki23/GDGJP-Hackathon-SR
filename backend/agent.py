@@ -28,11 +28,15 @@ from livekit.agents import (
     AutoSubscribe,
     JobContext,
     JobProcess,
+    MetricsCollectedEvent,
     WorkerOptions,
     cli,
     function_tool,
+    inference,
+    metrics,
 )
 from livekit.plugins import openai, silero
+from livekit.plugins.turn_detector.multilingual import MultilingualModel
 
 from . import readback
 from .form_engine import FILLED, FormEngine
@@ -312,8 +316,33 @@ class AmanAgent(Agent):
 # ---------------------------------------------------------------- entrypoint
 
 
+STT_HINT = ("練馬区 心身障害者福祉手当 身体障害者手帳 愛の手帳 精神障害者保健福祉手帳 "
+            "昭和 平成 令和 公金受取口座 信用金庫 この内容で申請します 同意します")
+
+
+def build_stt():
+    """Streaming STT. Default: LiveKit Inference (uses the LiveKit keys, no extra account)."""
+    if os.getenv("STT_PROVIDER", "livekit") == "openai":
+        return openai.STT(model=os.getenv("STT_MODEL", "gpt-4o-transcribe"), language="ja",
+                          prompt=STT_HINT, use_realtime=True)
+    return inference.STT(model=os.getenv("STT_MODEL", "elevenlabs/scribe_v2_realtime"), language="ja")
+
+
+def build_tts():
+    """Streaming TTS: audio starts with the first words instead of after the whole sentence."""
+    if os.getenv("TTS_PROVIDER", "livekit") == "openai":
+        # Not streaming: the whole sentence is synthesized before playback.
+        return openai.TTS(model=os.getenv("TTS_MODEL", "gpt-4o-mini-tts"),
+                          voice=os.getenv("TTS_VOICE", "coral"),
+                          instructions="落ち着いたやさしい日本語で、ゆっくり、はっきり話してください。")
+    kwargs = {"model": os.getenv("TTS_MODEL", "elevenlabs/eleven_flash_v2_5"), "language": "ja"}
+    if os.getenv("TTS_VOICE"):
+        kwargs["voice"] = os.environ["TTS_VOICE"]
+    return inference.TTS(**kwargs)
+
+
 def prewarm(proc: JobProcess) -> None:
-    proc.userdata["vad"] = silero.VAD.load(min_silence_duration=0.7)
+    proc.userdata["vad"] = silero.VAD.load()
 
 
 async def entrypoint(ctx: JobContext) -> None:
@@ -324,21 +353,31 @@ async def entrypoint(ctx: JobContext) -> None:
     agent = AmanAgent(engine=engine, room=ctx.room)
 
     session = AgentSession(
-        stt=openai.STT(
-            model=os.getenv("STT_MODEL", "gpt-4o-transcribe"),
-            language="ja",
-            prompt="練馬区 心身障害者福祉手当 身体障害者手帳 愛の手帳 精神障害者保健福祉手帳 "
-                   "昭和 平成 令和 公金受取口座 信用金庫 この内容で申請します 同意します",
-        ),
+        stt=build_stt(),
         llm=openai.LLM(model=os.getenv("LLM_MODEL", "gpt-4.1-mini"), temperature=0.2),
-        tts=openai.TTS(
-            model=os.getenv("TTS_MODEL", "gpt-4o-mini-tts"),
-            voice=os.getenv("TTS_VOICE", "coral"),
-            instructions="落ち着いたやさしい日本語で、ゆっくり、はっきり話してください。"
-                         "読点ではしっかり間をとってください。",
-        ),
+        tts=build_tts(),
         vad=ctx.proc.userdata["vad"],
+        # Decides from the words whether the user has finished (e.g. a pause after 「昭和…」
+        # is not the end), instead of waiting for a fixed silence.
+        turn_detection=MultilingualModel(),
+        min_endpointing_delay=0.4,
+        max_endpointing_delay=2.5,
+        # Start the LLM on the partial transcript while the user is still finishing.
+        preemptive_generation=True,
     )
+
+    usage = metrics.UsageCollector()
+
+    @session.on("metrics_collected")
+    def _on_metrics(ev: MetricsCollectedEvent) -> None:
+        # Latency per stage (STT / end-of-turn / LLM / TTS). No transcript text is logged.
+        metrics.log_metrics(ev.metrics, logger=logger)
+        usage.collect(ev.metrics)
+
+    async def _log_usage() -> None:
+        logger.info("usage %s", usage.get_summary())
+
+    ctx.add_shutdown_callback(_log_usage)
 
     @ctx.room.on("data_received")
     def _on_data(packet: rtc.DataPacket) -> None:

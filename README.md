@@ -26,6 +26,9 @@ Deviations from the plan below:
   「保護者の氏名等は、受給者が20歳未満の場合に記入してください」.
 - The app gets the LiveKit URL from `/api/token` (server env `LIVEKIT_URL`), so
   `NEXT_PUBLIC_LIVEKIT_URL` is no longer needed.
+- Speech is streaming: STT and TTS go through LiveKit Inference (ElevenLabs Scribe / Flash
+  by default, billed to the LiveKit account), with LiveKit's multilingual turn detector and
+  preemptive generation. Per-stage latency is logged (`metrics_collected`).
 - `set_field` takes an optional `kanji_note` so a user-described kanji (not in the table)
   can be read back before it is confirmed.
 
@@ -322,7 +325,7 @@ Environment variables (`.env.local`, never committed):
 |----------|---------|
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | agent, Next.js token route |
 | `OPENAI_API_KEY`, `LLM_MODEL` (default `gpt-4.1-mini`) | agent |
-| `STT_MODEL`, `TTS_MODEL`, `TTS_VOICE` (optional) | agent |
+| `STT_MODEL`, `TTS_MODEL`, `TTS_VOICE`, `STT_PROVIDER`, `TTS_PROVIDER` (optional) | agent |
 | `API_BASE_URL`, `INTERNAL_API_SECRET` | agent → API |
 | `DEMO_ADMIN_TOKEN` | API, and Next.js server route → API |
 
@@ -331,6 +334,7 @@ The Python side reads `.env.local` at the repo root; Next.js reads
 
 ```bash
 uv sync && (cd ai-privacy-amanuensis && npm install)   # once
+uv run python -m backend.agent download-files         # once: VAD + turn-detector models
 uv run pytest                                          # tests
 uv run uvicorn backend.api:app --port 8000             # API
 uv run python -m backend.agent dev                     # agent
